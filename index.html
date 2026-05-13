@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+ <html>
+ <head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>医患共用挂号系统</title>
+ <style>
+ body{margin:0;padding:15px;background:#f5f5f5;font-size:14px;}
+ .box{background:#fff;border-radius:10px;padding:15px;margin-bottom:15px;}
+ table{width:100%;border-collapse:collapse;}
+ td,th{border:1px solid #eee;padding:8px;}
+ .btn1{background:#4080ff;color:#fff;border:none;padding:5px 8px;border-radius:4px;}
+ .btn2{background:#f44336;color:#fff;border:none;padding:5px 8px;border-radius:4px;}
+ .btn3{background:#28a745;color:#fff;border:none;padding:5px 8px;border-radius:4px;}
+ .addBtn{position:fixed;bottom:20px;right:20px;width:50px;height:50px;border-radius:50%;background:#4080ff;color:#fff;border:none;font-size:24px;}
+ .pop{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);}
+ .pop div{background:#fff;margin:80px 30px;padding:20px;border-radius:10px;}
+ input,select{width:100%;padding:10px solid #ddd;border-radius:6px;}
+ .switch-bar{display:flex;gap:10px;margin-bottom:15px;}
+ .switch-btn{flex:1;padding:10px;border:none;border-radius:6px;}
+ .switch-btn.active{background:#4080ff;color:white;}
+ </style>
+ </head>
+ <body>
+ <div class="box">
+   <h3 id="title">医患共用挂号系统</h3>
+   <div class="switch-bar">
+     <button class="switch-btn active" onclick="switchRole('patient')">患者端</button>
+     <button class="switch-btn" onclick="checkPwd()">医生端🔒</button>
+   </div>
+ </div>
+ <!-- 医生密码弹窗 -->
+ <div class="pop" id="pwdPop">
+   <div>
+     <h4>请输入医生密码</h4>
+     <input type="password" id="pwdInput" placeholder="输入密码">
+     <br>
+     <button onclick="enterDoctor()">确认进入</button>
+     <button onclick="closePwdPop()">取消</button>
+   </div>
+ </div>
+ <!-- 患者端 -->
+ <div class="box" id="patientBox">
+   <h4>我的挂号记录</h4>
+   <input type="text" id="myName" placeholder="输入自己姓名查看状态">
+   <table>
+     <thead>
+       <tr>
+         <th>科室</th>
+         <th>单号</th>
+         <th>状态</th>
+         </tr>
+     </thead>
+     <tbody id="patientList"></tbody>
+   </table>
+ </div>
+ <!-- 医生端 -->
+ <div class="box" id="doctorBox" style="display:none;">
+   <h4>全部患者挂号列表（医生专用）</h4>
+   <table>
+     <thead>
+       <tr>
+         <th>姓名</th>
+         <th>科室</th>
+         <th>单号</th>
+         <th>状态</th>
+         <th>操作</th>
+       </tr>
+     </thead>
+     <tbody id="doctorList"></tbody>
+   </table>
+ </div>
+ <!-- 新增挂号按钮 -->
+ <button class="addBtn" onclick="openPop()">+</button>
+ <!-- 挂号弹窗 -->
+ <div class="pop" id="pop">
+   <div>
+   <input type="text" id="name" placeholder="患者姓名">
+     <select id="ks">
+       <option>精神/心理科</option>
+       <option>眼科</option>
+       <option>内科</option>
+       <option>外科</option>
+       <option>儿科</option>
+       <option>妇产科</option>
+       <option>皮肤科</option>
+     </select>
+     <br>
+     <button onclick="add()">提交挂号</button>
+     <button onclick="closePop()">取消</button>
+   </div>
+ </div>
+ <script>
+ // 医生密码 可自行修改
+ const DoctorPwd = "123456";
+ // 初始化数据
+ if(!localStorage.getItem('gh')){
+  localStorage.setItem('gh','[]');
+ }
+ // 密码验证
+ function checkPwd(){
+   document.getElementById('pwdPop').style.display = 'block';
+   document.getElementById('pwdInput').value = '';
+ }
+ function closePwdPop(){
+   document.getElementById('pwdPop').style.display = 'none';
+ }
+ function enterDoctor(){
+   let p = document.getElementById('pwdInput').value;
+   if(p === DoctorPwd){
+     closePwdPop();
+     switchRole('doctor');
+   }else{
+     alert('密码错误');
+   }
+ }
+ // 切换患者/医生端
+ function switchRole(role){
+   document.querySelectorAll('.switch-btn').forEach(b=>b.classList.remove('active'));
+   if(role === 'patient'){
+     document.querySelectorAll('.switch-btn')[0].classList.add('active');
+     document.getElementById('patientBox').style.display = 'block';
+     document.getElementById('doctorBox').style.display = 'none';
+     document.getElementById('title').innerText = '患者端 - 挂号查状态';
+   }else{
+     document.querySelectorAll('.switch-btn')[1].classList.add('active');
+     document.getElementById('patientBox').style.display = 'none';
+     document.getElementById('doctorBox').style.display = 'block';
+     document.getElementById('title').innerText = '医生端 - 管理挂号';
+   }
+   renderList();
+ }
+ // 渲染列表
+ function renderList(){
+   let arr = JSON.parse(localStorage.getItem('gh'));
+   let myName = document.getElementById('myName').value.trim();
+   // 患者端：只显示自己
+   let patientHtml = '';
+   if(myName){
+     let my = arr.filter(x=>x.name === myName);
+     my.forEach(item=>{
+       patientHtml += `<tr><td>${item.ks}</td><td>${item.id}</td><td>${item.zt}</td></tr>`;
+     });
+   }
+   document.getElementById('patientList').innerHTML = patientHtml;
+   // 医生端：显示全部 + 操作按钮
+   let doctorHtml = '';
+   arr.forEach((item,i)=>{
+     doctorHtml += `
+     <tr>
+     <td>${item.name}</td>
+       <td>${item.ks}</td>
+       <td>${item.id}</td>
+       <td>${item.zt}</td>
+       <td>
+         <button class="btn1" onclick="call(${i})">叫号</button>
+         <button class="btn3" onclick="ok(${i})">完成</button>
+       <button class="btn2" onclick="quxiao(${i})">取消</button>
+       </td>
+     </tr>`;
+   });
+   document.getElementById('doctorList').innerHTML = doctorHtml;
+ }
+ // 新增挂号 单号 TN开头
+ function add(){
+   let name = document.getElementById('name').value.trim();
+   let ks = document.getElementById('ks').value;
+   if(!name){alert('请输入姓名');return;}
+   // TN 单号
+   let id = 'TN' + new Date().getTime();
+   let arr = JSON.parse(localStorage.getItem('gh'));
+   arr.push({name,ks,id,zt:'候诊中'});
+   localStorage.setItem('gh',JSON.stringify(arr));
+   closePop();
+   renderList();
+ }
+ // 医生操作
+ function call(i){
+   let arr = JSON.parse(localStorage.getItem('gh'));
+   arr[i].zt = '已叫号';
+   localStorage.setItem('gh',JSON.stringify(arr));
+   renderList();
+ }
+ function ok(i){
+   let arr = JSON.parse(localStorage.getItem('gh'));
+   arr[i].zt = '已就诊完成';
+   localStorage.setItem('gh',JSON.stringify(arr));
+   renderList();
+ }
+ function quxiao(i){
+   let arr = JSON.parse(localStorage.getItem('gh'));
+   arr[i].zt = '已取消';
+   renderList();
+ }
+ // 弹窗开关
+ function openPop(){document.getElementById('pop').style.display='block';}
+ function closePop(){
+   document.getElementById('pop').style.display='none';
+   document.getElementById('name').value='';
+ }
+ // 输入姓名实时刷新
+ document.getElementById('myName').addEventListener('input',renderList);
+ // 初始加载
+ renderList();
+ </script>
+ </body>
+ </html>
